@@ -6,6 +6,7 @@ import { scrapeDevTo } from "./sources/devto.js";
 import { scrapeQiita } from "./sources/qiita.js";
 import { scrapeTldr } from "./sources/tldr.js";
 import { scrapeNeuron } from "./sources/neuron.js";
+import { scrapeRundown } from "./sources/rundown.js";
 import type { Article, SourceResult } from "./types.js";
 import type { Page } from "playwright";
 
@@ -56,6 +57,7 @@ async function main(): Promise<void> {
       () => runWith(handle.newPage, (p) => scrapeQiita(p, config.aiKeywords, config.maxItemsPerSource)),
       () => runWith(handle.newPage, (p) => scrapeTldr(p)),
       () => runWith(handle.newPage, (p) => scrapeNeuron(p, 1)),
+      () => runWith(handle.newPage, (p) => scrapeRundown(p, 1)),
     ];
     const settled: PromiseSettledResult<SourceResult>[] = [];
     for (const task of tasks) {
