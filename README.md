@@ -8,9 +8,9 @@
 
 - 6 つの公開サイトを Playwright で巡回
   - <https://news.ycombinator.com/>
-  - <https://zenn.dev/>
+  - <https://zenn.dev/>（公開から3日以内のみ）
   - <https://dev.to/>
-  - <https://qiita.com/>
+  - <https://qiita.com/>（公開から1週間以内のみ）
   - <https://tldr.tech/api/rss/ai>（RSS先頭 = 最新号のみ）
   - <https://www.theneurondaily.com/>（トップ先頭 = 最新号のみ）
 - タイトル / タグから **AI 関連の記事のみ** を抽出（キーワードはカスタマイズ可）

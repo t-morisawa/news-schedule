@@ -1,8 +1,10 @@
 import type { Page } from "playwright";
 import type { Article, SourceResult } from "../types.js";
-import { isAIRelated } from "../config.js";
+import { isAIRelated, isWithinDays } from "../config.js";
 
 const URL = "https://qiita.com/";
+// 公開日からこの日数以内の記事だけ対象にする。
+const MAX_AGE_DAYS = 7;
 
 export async function scrapeQiita(
   page: Page,
@@ -15,7 +17,7 @@ export async function scrapeQiita(
 
     const raw = await page.$$eval('a[href*="/items/"]', (links) => {
       const seen = new Set<string>();
-      const out: { title: string; url: string; tags: string[] }[] = [];
+      const out: { title: string; url: string; tags: string[]; publishedAt?: string }[] = [];
       for (const a of links) {
         const href = a.getAttribute("href") ?? "";
         // 個別記事のURLは "/<user>/items/<id>"
@@ -33,19 +35,22 @@ export async function scrapeQiita(
               .filter((t) => t.length > 0)
           : [];
 
-        out.push({ title, url: abs, tags });
+        const publishedAt = card?.querySelector("time")?.getAttribute("datetime") ?? undefined;
+        out.push({ title, url: abs, tags, publishedAt });
       }
       return out;
     });
 
     const articles: Article[] = [];
     for (const item of raw) {
+      if (!isWithinDays(item.publishedAt, MAX_AGE_DAYS)) continue;
       const haystack = `${item.title} ${item.tags.join(" ")}`;
       if (!isAIRelated(haystack, keywords)) continue;
       articles.push({
         source: "qiita",
         title: item.title,
         url: item.url,
+        publishedAt: item.publishedAt,
         tags: item.tags.length > 0 ? item.tags : undefined,
       });
       if (articles.length >= limit) break;

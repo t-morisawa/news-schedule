@@ -1,8 +1,10 @@
 import type { Page } from "playwright";
 import type { Article, SourceResult } from "../types.js";
-import { isAIRelated } from "../config.js";
+import { isAIRelated, isWithinDays } from "../config.js";
 
 const URL = "https://zenn.dev/";
+// 公開日からこの日数以内の記事だけ対象にする。
+const MAX_AGE_DAYS = 3;
 
 export async function scrapeZenn(
   page: Page,
@@ -17,7 +19,7 @@ export async function scrapeZenn(
 
     const raw = await page.$$eval('a[href*="/articles/"]', (links) => {
       const seen = new Set<string>();
-      const out: { title: string; url: string }[] = [];
+      const out: { title: string; url: string; publishedAt?: string }[] = [];
       for (const a of links) {
         const href = a.getAttribute("href") ?? "";
         if (!href.includes("/articles/")) continue;
@@ -27,18 +29,22 @@ export async function scrapeZenn(
         const abs = href.startsWith("http") ? href : `https://zenn.dev${href}`;
         if (seen.has(abs)) continue;
         seen.add(abs);
-        out.push({ title, url: abs });
+        const publishedAt =
+          a.closest("article")?.querySelector("time")?.getAttribute("datetime") ?? undefined;
+        out.push({ title, url: abs, publishedAt });
       }
       return out;
     });
 
     const articles: Article[] = [];
     for (const item of raw) {
+      if (!isWithinDays(item.publishedAt, MAX_AGE_DAYS)) continue;
       if (!isAIRelated(item.title, keywords)) continue;
       articles.push({
         source: "zenn",
         title: item.title,
         url: item.url,
+        publishedAt: item.publishedAt,
       });
       if (articles.length >= limit) break;
     }

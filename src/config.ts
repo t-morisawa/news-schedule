@@ -85,3 +85,12 @@ export function isAIRelated(text: string, keywords: ReadonlyArray<string>): bool
     ALPHANUMERIC_KEYWORD.test(k) ? buildKeywordRegex(k).test(lower) : lower.includes(k),
   );
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// 公開日時(ISO8601)が現在からdays日以内か。日時が無い/不正な場合は false。
+export function isWithinDays(publishedAt: string | undefined, days: number, now = Date.now()): boolean {
+  if (!publishedAt) return false;
+  const t = Date.parse(publishedAt);
+  return Number.isFinite(t) && now - t <= days * DAY_MS;
+}
