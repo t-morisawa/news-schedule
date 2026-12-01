@@ -1,12 +1,12 @@
 # news-schedule
 
-> Hacker News / Zenn / dev.to / Qiita / TLDR AI / The Neuron / The Rundown AI の7ソースから **AI関連トピック** を集めて、
+> Hacker News / Zenn / dev.to / Qiita / TLDR AI / The Neuron / The Rundown AI / GitHub Trending の8ソースから **AI関連トピック** を集めて、
 > Discord または Slack の Webhook に通知する小さなジョブ。
 > [Claude Code Routines](https://code.claude.com/docs/ja/routines) で定期実行することを前提に作られています。
 
 ## できること
 
-- 7 つの公開サイトを Playwright で巡回
+- 8 つの公開サイトを Playwright で巡回
   - <https://news.ycombinator.com/>
   - <https://zenn.dev/>（公開から3日以内のみ）
   - <https://dev.to/>
@@ -14,6 +14,7 @@
   - <https://tldr.tech/api/rss/ai>（RSS先頭 = 最新号のみ）
   - <https://www.theneurondaily.com/>（トップ先頭 = 最新号のみ）
   - <https://www.therundown.ai/>（RSSなし。トップ先頭の記事のみ。本文を300〜400字で要約）
+  - <https://github.com/trending>（上位5件。AI限定ではない。リポジトリ名と説明のみ、リンクなし）
 - タイトル / タグから **AI 関連の記事のみ** を抽出（キーワードはカスタマイズ可）
   - TLDR AI / The Neuron はAI専門のニュースレターなのでキーワード判定せず、最新号を1件取得
 - 結果を Markdown にまとめて Discord / Slack の Incoming Webhook へ送信

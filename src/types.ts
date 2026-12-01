@@ -1,4 +1,4 @@
-export type SourceId = "hackernews" | "zenn" | "devto" | "qiita" | "tldr" | "neuron" | "rundown";
+export type SourceId = "hackernews" | "zenn" | "devto" | "qiita" | "tldr" | "neuron" | "rundown" | "github";
 
 export type Article = Readonly<{
   source: SourceId;
