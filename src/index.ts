@@ -7,6 +7,7 @@ import { scrapeQiita } from "./sources/qiita.js";
 import { scrapeTldr } from "./sources/tldr.js";
 import { scrapeNeuron } from "./sources/neuron.js";
 import { scrapeRundown } from "./sources/rundown.js";
+import { scrapeGithubTrending } from "./sources/github.js";
 import { buildSummary, notifyAll } from "./notify.js";
 import type { SourceResult } from "./types.js";
 
@@ -35,6 +36,7 @@ async function main(): Promise<void> {
       runWith(handle.newPage, (p) => scrapeTldr(p)),
       runWith(handle.newPage, (p) => scrapeNeuron(p, 1)),
       runWith(handle.newPage, (p) => scrapeRundown(p, 1)),
+      runWith(handle.newPage, (p) => scrapeGithubTrending(p, 5)),
     ];
 
     const settled = await Promise.allSettled(tasks);

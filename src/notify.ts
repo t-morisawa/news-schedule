@@ -28,6 +28,11 @@ export function buildSummary(results: ReadonlyArray<SourceResult>): string {
       continue;
     }
     for (const a of r.articles) {
+      // GitHub Trendingは個別リポジトリへのリンクを載せず、名前と説明のみ表示する。
+      if (a.source === "github") {
+        lines.push(`- **${a.title}**${a.excerpt ? ` — ${a.excerpt}` : ""}`);
+        continue;
+      }
       const meta: string[] = [];
       if (a.points !== undefined) meta.push(`${a.points}pt`);
       if (a.comments !== undefined) meta.push(`💬${a.comments}`);
