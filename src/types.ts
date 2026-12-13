@@ -36,3 +36,9 @@ export type Candidates = Readonly<{
   timestamp: string;
   sources: ReadonlyArray<CandidateSource>;
 }>;
+
+// npm run fetch-bodies の出力(要約の入力)。
+export type CollectedArticles = Readonly<{
+  timestamp: string;
+  sources: ReadonlyArray<Readonly<{ label: string; error: string | null; articles: ReadonlyArray<Article> }>>;
+}>;

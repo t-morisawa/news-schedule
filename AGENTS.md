@@ -35,3 +35,4 @@
 - ソースの追加: `src/sources/` に実装し、`src/sources/index.ts` の `SOURCES` に登録、`SourceId`（`src/types.ts`）に追加する
   - AI以外の記事も含む候補を返すソースは `needsAIFilter: true` にする（手順2-2の選定対象になる）
 - 要約なしでリンク一覧だけを通知する: `npm run aggregate`（AI関連かどうかはキーワードで判定）
+- エージェントを使わずAPIで一括実行する: `npm run digest`（`LLM_PROVIDER` などの設定が必要。README参照）。手順2-2と3のプロンプトを共有しているので、`prompts/` を変えると両方に効く

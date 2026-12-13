@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { Article } from "./types.js";
 
 const DEFAULT_AI_KEYWORDS = [
@@ -49,7 +50,13 @@ export type Config = Readonly<{
   scrapeTimeoutMs: number;
 }>;
 
+// リポジトリ直下の .env があれば読み込む(既に設定済みの環境変数は上書きしない)
+const ENV_FILE = new URL("../.env", import.meta.url);
+
 export function loadConfig(): Config {
+  if (existsSync(ENV_FILE) && typeof process.loadEnvFile === "function") {
+    process.loadEnvFile(ENV_FILE);
+  }
   const customKeywords = (process.env.AI_KEYWORDS ?? "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
