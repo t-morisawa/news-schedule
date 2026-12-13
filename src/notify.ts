@@ -92,7 +92,9 @@ function chunkString(s: string, max: number): string[] {
   if (s.length <= max) return [s];
   const out: string[] = [];
   let buf = "";
-  for (const line of s.split("\n")) {
+  // 1行がmaxを超える場合は行の途中でも切る(送信失敗を避けるため)
+  const lines = s.split("\n").flatMap((l) => l.match(new RegExp(`[^]{1,${max}}`, "gu")) ?? [""]);
+  for (const line of lines) {
     if ((buf + "\n" + line).length > max) {
       if (buf.length > 0) out.push(buf);
       buf = line;
@@ -109,7 +111,7 @@ function toSlackMrkdwn(md: string): string {
   let out = md.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "<$2|$1>");
   // 太字 **text** → *text*
   out = out.replace(/\*\*([^*]+)\*\*/g, "*$1*");
-  // 見出し ## → 太字
-  out = out.replace(/^##\s*(.+)$/gm, "*$1*");
+  // 見出し(#〜######) → 太字
+  out = out.replace(/^#{1,6}\s*(.+)$/gm, "*$1*");
   return out;
 }
