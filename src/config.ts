@@ -23,6 +23,8 @@ const DEFAULT_AI_KEYWORDS = [
   "stable diffusion",
   "embedding",
   "fine-tune",
+  "fine-tuned",
+  "fine-tuning",
   "fine tuning",
   "prompt",
   "mcp",
@@ -71,12 +73,15 @@ export function loadConfig(): Config {
 // 英数字のみのキーワード("ai", "ml", "rag"等)は他の単語に埋め込まれた部分文字列として
 // 誤マッチしやすい(例: "ai"→"Airport"/"Paint", "ml"→"html", "rag"→"average"/"storage")。
 // そのため英数字キーワードは前後が英数字でない場合のみ("単語"として)マッチさせる。
+// 複数形("LLMs", "agents"等)も拾うため末尾の "s" は許容する。ただし2文字以下は
+// 誤マッチ("ml"→"MLS"等)を避けるため許容しない。
 // 日本語キーワードは単語区切りが無いため従来通り部分一致で判定する。
 const ALPHANUMERIC_KEYWORD = /^[a-z0-9.+#-]+$/;
 
 function buildKeywordRegex(keyword: string): RegExp {
   const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`);
+  const plural = keyword.length >= 3 ? "s?" : "";
+  return new RegExp(`(?<![a-z0-9])${escaped}${plural}(?![a-z0-9])`);
 }
 
 export function isAIRelated(text: string, keywords: ReadonlyArray<string>): boolean {
