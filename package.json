@@ -9,6 +9,7 @@
     "aggregate:dry": "DRY_RUN=1 tsx src/index.ts",
     "scrape": "tsx src/scrape.ts",
     "fetch-bodies": "tsx src/fetch-bodies.ts",
+    "digest": "tsx src/digest.ts",
     "notify": "tsx src/notify-cli.ts",
     "lint": "tsc --noEmit",
     "playwright:install": "playwright install chromium"
@@ -17,6 +18,8 @@
     "node": ">=20.10.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "openai": "^7.74.0",
     "playwright": "^1.50.0"
   },
   "devDependencies": {
