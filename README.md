@@ -67,6 +67,37 @@ cp .env.example .env
 
 環境ごとの設定例: [Claude Code Routines](./docs/claude-routines.md)
 
+### API で定期実行する（VPS・ローカルの cron など）
+
+エージェントを使わず、LLM の API で選定・要約して通知までを一括で行います。
+手順と使うプロンプト（`prompts/`）はエージェントで実行する場合と同じで、途中結果は `out/` に残ります。
+失敗したときは、その旨も Webhook に通知します。
+
+`.env`（リポジトリ直下）に LLM の設定を書きます。
+
+```bash
+# Claude API（既定）
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=...
+
+# OpenAI 互換 API（OpenAI / OpenRouter / Ollama など）
+LLM_PROVIDER=openai
+LLM_MODEL=...                             # 必須。接続先でのモデル名
+OPENAI_API_KEY=...                        # ローカルサーバーなら不要
+OPENAI_BASE_URL=http://localhost:11434/v1 # OpenAI 以外のとき
+```
+
+```bash
+DRY_RUN=1 npm run digest   # 送信せずに結果を確認
+npm run digest
+```
+
+cron の例（毎日 9:00）:
+
+```cron
+0 9 * * * cd /path/to/news-schedule && npm run digest >> /tmp/news-digest.log 2>&1
+```
+
 ### ステップごとに手で動かす
 
 ```bash
@@ -99,8 +130,14 @@ npm run aggregate
 | `DRY_RUN` | – | – | `1` で Webhook送信をスキップ |
 | `BROWSER_FETCH_RELAY` | – | 自動 | `1` で Playwright の通信を Node.js の fetch 経由にする。未指定なら `HTTPS_PROXY` などがあるときだけ有効 |
 | `PLAYWRIGHT_CHROMIUM_PATH` | – | – | 使用する Chromium の実行ファイルパス |
+| `LLM_PROVIDER` | – | `anthropic` | `npm run digest` で使う API（`anthropic` / `openai`） |
+| `LLM_MODEL` | △ | `claude-opus-5-5` | 使うモデル。`openai` のときは必須 |
+| `ANTHROPIC_API_KEY` | △ | – | `anthropic` のときの API キー |
+| `OPENAI_API_KEY` | – | – | `openai` のときの API キー（ローカルサーバーなら不要） |
+| `OPENAI_BASE_URL` | – | OpenAI | `openai` のときの接続先 |
 
 両方の Webhook URL を設定すると Discord / Slack の両方に投稿します。
+リポジトリ直下に `.env` があれば読み込みます（環境変数で直接指定した値が優先）。
 
 ## 出力例（`npm run aggregate`、Discord）
 
@@ -131,6 +168,9 @@ npm run aggregate
 src/
 ├── scrape.ts           # npm run scrape: 候補記事をJSON出力
 ├── fetch-bodies.ts     # npm run fetch-bodies: 選定済み記事の本文を取得
+├── digest.ts           # npm run digest: APIで選定・要約して通知まで一括実行
+├── llm/                # LLM API の呼び出し（Claude / OpenAI 互換）
+├── candidates.ts       # 候補の取得と、選定済み記事の本文取得
 ├── notify-cli.ts       # npm run notify: MarkdownをWebhookへ送信
 ├── index.ts            # npm run aggregate: 要約なしのリンク一覧を送信
 ├── config.ts           # 環境変数 / キーワード判定
