@@ -46,6 +46,9 @@ export function buildSummary(results: ReadonlyArray<SourceResult>): string {
   return lines.join("\n");
 }
 
+// リンクのプレビューカードを出さない(分割したメッセージの間にカードが挟まり読みにくくなるため)
+const DISCORD_SUPPRESS_EMBEDS = 1 << 2;
+
 export async function postToDiscord(webhookUrl: string, content: string): Promise<void> {
   // Discordは1メッセージ最大2000文字
   const chunks = chunkString(content, 1900);
@@ -53,7 +56,11 @@ export async function postToDiscord(webhookUrl: string, content: string): Promis
     const res = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: chunk, allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({
+        content: chunk,
+        allowed_mentions: { parse: [] },
+        flags: DISCORD_SUPPRESS_EMBEDS,
+      }),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
@@ -68,7 +75,7 @@ export async function postToSlack(webhookUrl: string, content: string): Promise<
   const res = await fetch(webhookUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: slackText }),
+    body: JSON.stringify({ text: slackText, unfurl_links: false, unfurl_media: false }),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -88,18 +95,42 @@ export async function notifyAll(target: NotifyTarget, content: string): Promise<
   await Promise.all(tasks);
 }
 
+// 記事(「- 」行と続くインデント行)や、見出しと直後の行の間では切らない。
+// ブロックがmaxを超える場合だけ行単位、さらに文字単位で切る。
 function chunkString(s: string, max: number): string[] {
   if (s.length <= max) return [s];
+  const pieces = toBlocks(s).flatMap((b) =>
+    b.length <= max
+      ? [b]
+      : pack(b.split("\n").flatMap((l) => l.match(new RegExp(`[^]{1,${max}}`, "gu")) ?? [""]), max),
+  );
+  return pack(pieces, max);
+}
+
+function toBlocks(s: string): string[] {
+  const blocks: string[] = [];
+  for (const line of s.split("\n")) {
+    const prev = blocks[blocks.length - 1];
+    const isContinuation = /^\s+\S/.test(line);
+    const prevIsHeading = prev !== undefined && /^#{1,6}\s/.test(prev) && !prev.includes("\n");
+    if (prev !== undefined && (isContinuation || prevIsHeading)) {
+      blocks[blocks.length - 1] = `${prev}\n${line}`;
+    } else {
+      blocks.push(line);
+    }
+  }
+  return blocks;
+}
+
+function pack(pieces: ReadonlyArray<string>, max: number): string[] {
   const out: string[] = [];
   let buf = "";
-  // 1行がmaxを超える場合は行の途中でも切る(送信失敗を避けるため)
-  const lines = s.split("\n").flatMap((l) => l.match(new RegExp(`[^]{1,${max}}`, "gu")) ?? [""]);
-  for (const line of lines) {
-    if ((buf + "\n" + line).length > max) {
-      if (buf.length > 0) out.push(buf);
-      buf = line;
+  for (const p of pieces) {
+    if (buf.length > 0 && buf.length + 1 + p.length > max) {
+      out.push(buf);
+      buf = p;
     } else {
-      buf = buf.length === 0 ? line : `${buf}\n${line}`;
+      buf = buf.length === 0 ? p : `${buf}\n${p}`;
     }
   }
   if (buf.length > 0) out.push(buf);
