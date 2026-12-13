@@ -1,16 +1,13 @@
 import type { Page } from "playwright";
 import type { Article, SourceResult } from "../types.js";
-import { isAIRelated, isWithinDays } from "../config.js";
+import { isWithinDays } from "../config.js";
 
 const URL = "https://zenn.dev/";
 // 公開日からこの日数以内の記事だけ対象にする。
 const MAX_AGE_DAYS = 3;
 
-export async function scrapeZenn(
-  page: Page,
-  keywords: ReadonlyArray<string>,
-  limit: number,
-): Promise<SourceResult> {
+// トップページの記事を返す。AI関連かどうかの判定は呼び出し側で行う。
+export async function scrapeZenn(page: Page): Promise<SourceResult> {
   try {
     await page.goto(URL, { waitUntil: "domcontentloaded" });
     // ZennトップページはSPA。記事カードはJS描画後に出るのでnetworkidleまで待つ。
@@ -39,14 +36,12 @@ export async function scrapeZenn(
     const articles: Article[] = [];
     for (const item of raw) {
       if (!isWithinDays(item.publishedAt, MAX_AGE_DAYS)) continue;
-      if (!isAIRelated(item.title, keywords)) continue;
       articles.push({
         source: "zenn",
         title: item.title,
         url: item.url,
         publishedAt: item.publishedAt,
       });
-      if (articles.length >= limit) break;
     }
 
     return {

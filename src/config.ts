@@ -1,3 +1,5 @@
+import type { Article } from "./types.js";
+
 const DEFAULT_AI_KEYWORDS = [
   "ai",
   "a.i.",
@@ -98,4 +100,9 @@ export function isWithinDays(publishedAt: string | undefined, days: number, now 
   if (!publishedAt) return false;
   const t = Date.parse(publishedAt);
   return Number.isFinite(t) && now - t <= days * DAY_MS;
+}
+
+// タイトルとタグ(あれば)をキーワードで判定する。
+export function isAIArticle(article: Article, keywords: ReadonlyArray<string>): boolean {
+  return isAIRelated([article.title, ...(article.tags ?? [])].join(" "), keywords);
 }

@@ -1,14 +1,10 @@
 import type { Page } from "playwright";
 import type { Article, SourceResult } from "../types.js";
-import { isAIRelated } from "../config.js";
 
 const URL = "https://dev.to/";
 
-export async function scrapeDevTo(
-  page: Page,
-  keywords: ReadonlyArray<string>,
-  limit: number,
-): Promise<SourceResult> {
+// トップページの記事を返す。AI関連かどうかの判定は呼び出し側で行う。
+export async function scrapeDevTo(page: Page): Promise<SourceResult> {
   try {
     await page.goto(URL, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("article, .crayons-story", { timeout: 15_000 });
@@ -39,7 +35,7 @@ export async function scrapeDevTo(
           }
           const title = (a.textContent ?? "").replace(/\s+/g, " ").trim();
           if (!title || title.length < 6) continue;
-          const abs = (href.startsWith("http") ? href : `https://dev.to${href}`).split("#")[0];
+          const abs = (href.startsWith("http") ? href : `https://dev.to${href}`).split("#")[0] ?? "";
           if (seen.has(abs)) continue;
           seen.add(abs);
 
@@ -59,15 +55,12 @@ export async function scrapeDevTo(
 
     const articles: Article[] = [];
     for (const item of raw) {
-      const haystack = `${item.title} ${item.tags.join(" ")}`;
-      if (!isAIRelated(haystack, keywords)) continue;
       articles.push({
         source: "devto",
         title: item.title,
         url: item.url,
         tags: item.tags.length > 0 ? item.tags : undefined,
       });
-      if (articles.length >= limit) break;
     }
 
     return {

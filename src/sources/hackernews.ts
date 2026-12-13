@@ -1,14 +1,10 @@
 import type { Page } from "playwright";
 import type { Article, SourceResult } from "../types.js";
-import { isAIRelated } from "../config.js";
 
 const URL = "https://news.ycombinator.com/";
 
-export async function scrapeHackerNews(
-  page: Page,
-  keywords: ReadonlyArray<string>,
-  limit: number,
-): Promise<SourceResult> {
+// トップページの全記事を返す。AI関連かどうかの判定は呼び出し側で行う。
+export async function scrapeHackerNews(page: Page): Promise<SourceResult> {
   try {
     await page.goto(URL, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("tr.athing", { timeout: 15_000 });
@@ -33,7 +29,6 @@ export async function scrapeHackerNews(
     const articles: Article[] = [];
     for (const item of raw) {
       if (!item.title) continue;
-      if (!isAIRelated(item.title, keywords)) continue;
 
       const url = item.url.startsWith("http")
         ? item.url
@@ -50,7 +45,6 @@ export async function scrapeHackerNews(
         points,
         comments,
       });
-      if (articles.length >= limit) break;
     }
 
     return {

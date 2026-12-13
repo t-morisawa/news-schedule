@@ -15,20 +15,26 @@
   - <https://www.theneurondaily.com/>（トップ先頭 = 最新号のみ）
   - <https://www.therundown.ai/>（RSSなし。トップ先頭の記事のみ。本文を300〜400字で要約）
   - <https://github.com/trending>（上位5件。AI限定ではない。リポジトリ名と説明のみ、リンクなし）
-- タイトル / タグから **AI 関連の記事のみ** を抽出（キーワードはカスタマイズ可）
-  - TLDR AI / The Neuron はAI専門のニュースレターなのでキーワード判定せず、最新号を1件取得
+- Hacker News / Zenn / dev.to / Qiita は、タイトルとタグを見て LLM が **AI 関連の記事のみ** を選ぶ
+  - TLDR AI / The Neuron / The Rundown AI はAI専門メディアなので選定せず、最新号を1件取得
 - 結果を Markdown にまとめて Discord / Slack の Incoming Webhook へ送信
 - スケジュール実行は利用するエージェント環境に任せる
 
 ## 仕組み
 
 ```
-npm run scrape -- --out out/articles.json   記事を取得してJSON出力（決定的）
+npm run scrape -- --out out/candidates.json   各サイトの候補記事を取得
         ↓
-エージェントが要約 → out/summary.md          LLMの仕事はここだけ（prompts/summarize.md）
+エージェントが選定 → out/selected.txt          AI関連の記事を選ぶ（prompts/select.md）
         ↓
-npm run notify -- out/summary.md            Discord/Slackへ送信（分割送信も担当）
+npm run fetch-bodies -- ...                   選ばれた記事の本文を取得 → out/articles.json
+        ↓
+エージェントが要約 → out/summary.md            日本語で要約（prompts/summarize.md）
+        ↓
+npm run notify -- out/summary.md              Discord/Slackへ送信（分割送信も担当）
 ```
+
+LLMの仕事は「選定」と「要約」だけで、取得と送信はコードが行います。
 
 エージェント向けの手順は [`AGENTS.md`](./AGENTS.md) にまとまっています。
 多くのエージェント（Codex / Cursor / Devin など）は `AGENTS.md` を読み、Claude Code は `CLAUDE.md` 経由で読みます。
@@ -64,13 +70,17 @@ cp .env.example .env
 ### ステップごとに手で動かす
 
 ```bash
-npm run scrape -- --out out/articles.json   # --out を省略すると標準出力
+npm run scrape -- --out out/candidates.json   # --out を省略すると標準出力
+# out/selected.txt に選んだ記事のIDを1行ずつ書く（エージェントに選ばせる、または手で書く）
+npm run fetch-bodies -- --candidates out/candidates.json --selected out/selected.txt --out out/articles.json
 # out/summary.md を用意（エージェントに要約させる、または手で書く）
 DRY_RUN=1 npm run notify -- out/summary.md  # 送信せずに内容だけ確認
 npm run notify -- out/summary.md            # 標準入力でも可: npm run notify < out/summary.md
 ```
 
 ### 要約なしでリンク一覧だけ通知する
+
+LLM を使わない場合は、AI関連かどうかをキーワード（`AI_KEYWORDS`）で判定します。
 
 ```bash
 DRY_RUN=1 npm run aggregate   # 送信せずに確認
@@ -84,7 +94,7 @@ npm run aggregate
 | `DISCORD_WEBHOOK_URL` | △ | – | Discord 通知先（`SLACK_WEBHOOK_URL` とどちらか1つ必須） |
 | `SLACK_WEBHOOK_URL` | △ | – | Slack 通知先（Incoming Webhook URL） |
 | `MAX_ITEMS_PER_SOURCE` | – | `5` | 各ソースから抽出する最大件数 |
-| `AI_KEYWORDS` | – | 内蔵デフォルト | カンマ区切りで判定キーワードを上書き |
+| `AI_KEYWORDS` | – | 内蔵デフォルト | カンマ区切りで判定キーワードを上書き（`npm run aggregate` のみ） |
 | `SCRAPE_TIMEOUT_MS` | – | `30000` | ページ取得のタイムアウト（ms） |
 | `DRY_RUN` | – | – | `1` で Webhook送信をスキップ |
 | `BROWSER_FETCH_RELAY` | – | 自動 | `1` で Playwright の通信を Node.js の fetch 経由にする。未指定なら `HTTPS_PROXY` などがあるときだけ有効 |
@@ -119,15 +129,18 @@ npm run aggregate
 
 ```
 src/
-├── scrape.ts           # npm run scrape: 記事+本文をJSON出力
+├── scrape.ts           # npm run scrape: 候補記事をJSON出力
+├── fetch-bodies.ts     # npm run fetch-bodies: 選定済み記事の本文を取得
 ├── notify-cli.ts       # npm run notify: MarkdownをWebhookへ送信
 ├── index.ts            # npm run aggregate: 要約なしのリンク一覧を送信
 ├── config.ts           # 環境変数 / キーワード判定
 ├── browser.ts          # Playwrightのブラウザ起動
 ├── notify.ts           # Discord/Slack Webhook送信
+├── body.ts             # 記事本文の取得
 ├── types.ts            # 型定義
-└── sources/            # ソースごとのスクレイパー
+└── sources/            # ソースごとのスクレイパー（index.ts に一覧）
 AGENTS.md               # エージェント向けの実行手順（CLAUDE.md から参照）
+prompts/select.md       # AI関連記事の選定ルール
 prompts/summarize.md    # 要約ルールと出力形式
 docs/                   # 環境ごとの設定例
 .env.example            # 環境変数のテンプレ

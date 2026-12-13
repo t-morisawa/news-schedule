@@ -93,3 +93,13 @@ export async function launchBrowser(): Promise<BrowserHandle> {
     },
   };
 }
+
+// 新しいページでfnを実行し、終わったらページを閉じる。
+export async function withPage<T>(handle: BrowserHandle, fn: (p: Page) => Promise<T>): Promise<T> {
+  const page = await handle.newPage();
+  try {
+    return await fn(page);
+  } finally {
+    await page.close().catch(() => undefined);
+  }
+}

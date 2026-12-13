@@ -20,3 +20,19 @@ export type SourceResult = Readonly<{
   articles: ReadonlyArray<Article>;
   error?: string;
 }>;
+
+// npm run scrape の出力。needsAIFilter のソースはAI関連かどうかの選定が必要。
+export type Candidate = Article & Readonly<{ id: string }>;
+
+export type CandidateSource = Readonly<{
+  source: SourceId;
+  label: string;
+  error: string | null;
+  needsAIFilter: boolean;
+  articles: ReadonlyArray<Candidate>;
+}>;
+
+export type Candidates = Readonly<{
+  timestamp: string;
+  sources: ReadonlyArray<CandidateSource>;
+}>;

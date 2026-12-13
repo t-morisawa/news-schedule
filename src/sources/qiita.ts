@@ -1,16 +1,13 @@
 import type { Page } from "playwright";
 import type { Article, SourceResult } from "../types.js";
-import { isAIRelated, isWithinDays } from "../config.js";
+import { isWithinDays } from "../config.js";
 
 const URL = "https://qiita.com/";
 // 公開日からこの日数以内の記事だけ対象にする。
 const MAX_AGE_DAYS = 7;
 
-export async function scrapeQiita(
-  page: Page,
-  keywords: ReadonlyArray<string>,
-  limit: number,
-): Promise<SourceResult> {
+// トップページの記事を返す。AI関連かどうかの判定は呼び出し側で行う。
+export async function scrapeQiita(page: Page): Promise<SourceResult> {
   try {
     await page.goto(URL, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('a[href*="/items/"]', { timeout: 15_000 });
@@ -44,8 +41,6 @@ export async function scrapeQiita(
     const articles: Article[] = [];
     for (const item of raw) {
       if (!isWithinDays(item.publishedAt, MAX_AGE_DAYS)) continue;
-      const haystack = `${item.title} ${item.tags.join(" ")}`;
-      if (!isAIRelated(haystack, keywords)) continue;
       articles.push({
         source: "qiita",
         title: item.title,
@@ -53,7 +48,6 @@ export async function scrapeQiita(
         publishedAt: item.publishedAt,
         tags: item.tags.length > 0 ? item.tags : undefined,
       });
-      if (articles.length >= limit) break;
     }
 
     return {

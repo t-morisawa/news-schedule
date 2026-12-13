@@ -14,7 +14,10 @@
    npx playwright install --with-deps chromium
    ```
 
-2. 取得: `npm run scrape -- --out out/articles.json`
+2. 記事を集める（2-1〜2-3 を順に実行する）
+   - 2-1. 候補の取得: `npm run scrape -- --out out/candidates.json`
+   - 2-2. 選定: `out/candidates.json` を読み、[`prompts/select.md`](prompts/select.md) に従って選んだ記事の `id` を `out/selected.txt` に保存する
+   - 2-3. 本文の取得: `npm run fetch-bodies -- --candidates out/candidates.json --selected out/selected.txt --out out/articles.json`
 3. 要約: `out/articles.json` を読み、[`prompts/summarize.md`](prompts/summarize.md) に従ってMarkdownを作り、`out/summary.md` に保存する
 4. 通知（必須・省略禁止）: `npm run notify -- out/summary.md`
    - 送信先は環境変数 `DISCORD_WEBHOOK_URL` / `SLACK_WEBHOOK_URL` から読まれる。curl などで自前送信はしない
@@ -29,5 +32,6 @@
 ## 開発メモ
 
 - 型チェック: `npm run lint`
-- ソースの追加: `src/sources/` に実装し、`src/scrape.ts` と `src/index.ts` に登録、`SourceId`（`src/types.ts`）に追加する
-- 要約なしでリンク一覧だけを通知する: `npm run aggregate`
+- ソースの追加: `src/sources/` に実装し、`src/sources/index.ts` の `SOURCES` に登録、`SourceId`（`src/types.ts`）に追加する
+  - AI以外の記事も含む候補を返すソースは `needsAIFilter: true` にする（手順2-2の選定対象になる）
+- 要約なしでリンク一覧だけを通知する: `npm run aggregate`（AI関連かどうかはキーワードで判定）
