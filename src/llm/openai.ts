@@ -1,10 +1,13 @@
 import OpenAI from "openai";
-import type { LLM } from "./index.js";
+import type { Connection, LLM } from "./index.js";
 
-// OpenAI互換のChat Completions APIを使う。接続先は OPENAI_BASE_URL(未指定ならOpenAI)。
-export function createOpenAILLM(model: string): LLM {
+// OpenAI互換のChat Completions APIを使う。接続先の未指定時は OPENAI_BASE_URL、それも無ければOpenAI。
+export function createOpenAILLM(model: string, conn: Connection): LLM {
   // Ollama等のローカルサーバーはAPIキー不要なので、未設定ならダミーを渡す
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || "unused" });
+  const client = new OpenAI({
+    baseURL: conn.baseURL,
+    apiKey: conn.apiKey ?? (process.env.OPENAI_API_KEY || "unused"),
+  });
   return {
     name: `openai:${model}`,
     async complete(system, user) {

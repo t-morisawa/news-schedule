@@ -78,13 +78,14 @@ cp .env.example .env
 ```bash
 # Claude API（既定）
 LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=...
+LLM_API_KEY=...
+LLM_BASE_URL=https://gateway.example.com  # プロキシやゲートウェイを経由するとき
 
 # OpenAI 互換 API（OpenAI / OpenRouter / Ollama など）
 LLM_PROVIDER=openai
 LLM_MODEL=...                             # 必須。接続先でのモデル名
-OPENAI_API_KEY=...                        # ローカルサーバーなら不要
-OPENAI_BASE_URL=http://localhost:11434/v1 # OpenAI 以外のとき
+LLM_API_KEY=...                           # ローカルサーバーなら不要
+LLM_BASE_URL=http://localhost:11434/v1    # OpenAI 以外のとき
 ```
 
 ```bash
@@ -132,9 +133,8 @@ npm run aggregate
 | `PLAYWRIGHT_CHROMIUM_PATH` | – | – | 使用する Chromium の実行ファイルパス |
 | `LLM_PROVIDER` | – | `anthropic` | `npm run digest` で使う API（`anthropic` / `openai`） |
 | `LLM_MODEL` | △ | `claude-opus-5-5` | 使うモデル。`openai` のときは必須 |
-| `ANTHROPIC_API_KEY` | △ | – | `anthropic` のときの API キー |
-| `OPENAI_API_KEY` | – | – | `openai` のときの API キー（ローカルサーバーなら不要） |
-| `OPENAI_BASE_URL` | – | OpenAI | `openai` のときの接続先 |
+| `LLM_API_KEY` | △ | – | API キー。`anthropic` のときは必須（`ANTHROPIC_API_KEY` でも可） |
+| `LLM_BASE_URL` | – | 各 API の公式 | 接続先の URL（`ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` でも可） |
 
 両方の Webhook URL を設定すると Discord / Slack の両方に投稿します。
 リポジトリ直下に `.env` があれば読み込みます（環境変数で直接指定した値が優先）。

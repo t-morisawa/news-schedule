@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { LLM } from "./index.js";
+import type { Connection, LLM } from "./index.js";
 
 // 安全上の理由で断られたとき、サーバー側で別モデルに切り替えて再実行できるモデル
 const SERVER_FALLBACK_MODELS = new Set([
@@ -10,13 +10,15 @@ const SERVER_FALLBACK_MODELS = new Set([
   "claude-sonnet-5-5",
 ]);
 
-// ANTHROPIC_API_KEY(または ant auth login のプロファイル)で認証する。
-export function createAnthropicLLM(model: string): LLM {
-  const client = new Anthropic();
+// APIキー未指定なら ANTHROPIC_API_KEY(または ant auth login のプロファイル)で認証する。
+export function createAnthropicLLM(model: string, conn: Connection): LLM {
+  const client = new Anthropic({ baseURL: conn.baseURL, apiKey: conn.apiKey });
+  // fallbacks はClaude API本体の機能なので、プロキシ等を経由するときは付けない
+  const useFallback = SERVER_FALLBACK_MODELS.has(model) && new URL(client.baseURL).hostname === "api.anthropic.com";
   return {
     name: `anthropic:${model}`,
     async complete(system, user) {
-      const fallback = SERVER_FALLBACK_MODELS.has(model)
+      const fallback = useFallback
         ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
         : {};
       // 入出力が長いのでストリーミングで受け取り、HTTPタイムアウトを避ける

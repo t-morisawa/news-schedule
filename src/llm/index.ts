@@ -6,16 +6,23 @@ export type LLM = Readonly<{
   complete: (system: string, user: string) => Promise<string>;
 }>;
 
-// LLM_PROVIDER(anthropic | openai)と LLM_MODEL から使うLLMを決める。
+// 未指定なら各SDKの標準の環境変数(ANTHROPIC_BASE_URL / OPENAI_API_KEY など)を使う
+export type Connection = Readonly<{ baseURL?: string; apiKey?: string }>;
+
+// LLM_PROVIDER(anthropic | openai)、LLM_MODEL、LLM_BASE_URL、LLM_API_KEY から使うLLMを決める。
 export function createLLM(): LLM {
   const provider = process.env.LLM_PROVIDER || "anthropic";
   const model = process.env.LLM_MODEL || undefined;
+  const conn: Connection = {
+    baseURL: process.env.LLM_BASE_URL || undefined,
+    apiKey: process.env.LLM_API_KEY || undefined,
+  };
   switch (provider) {
     case "anthropic":
-      return withCleanup(createAnthropicLLM(model ?? "claude-opus-5-5"));
+      return withCleanup(createAnthropicLLM(model ?? "claude-opus-5-5", conn));
     case "openai":
       if (!model) throw new Error("LLM_PROVIDER=openai のときは LLM_MODEL を指定してください");
-      return withCleanup(createOpenAILLM(model));
+      return withCleanup(createOpenAILLM(model, conn));
     default:
       throw new Error(`LLM_PROVIDER は anthropic か openai を指定してください: ${provider}`);
   }
