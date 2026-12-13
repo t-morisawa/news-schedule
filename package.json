@@ -8,6 +8,7 @@
     "aggregate": "tsx src/index.ts",
     "aggregate:dry": "DRY_RUN=1 tsx src/index.ts",
     "scrape": "tsx src/scrape.ts",
+    "fetch-bodies": "tsx src/fetch-bodies.ts",
     "notify": "tsx src/notify-cli.ts",
     "lint": "tsc --noEmit",
     "playwright:install": "playwright install chromium"

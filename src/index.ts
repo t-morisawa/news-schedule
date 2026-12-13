@@ -1,16 +1,10 @@
-import { loadConfig } from "./config.js";
-import { launchBrowser } from "./browser.js";
-import { scrapeHackerNews } from "./sources/hackernews.js";
-import { scrapeZenn } from "./sources/zenn.js";
-import { scrapeDevTo } from "./sources/devto.js";
-import { scrapeQiita } from "./sources/qiita.js";
-import { scrapeTldr } from "./sources/tldr.js";
-import { scrapeNeuron } from "./sources/neuron.js";
-import { scrapeRundown } from "./sources/rundown.js";
-import { scrapeGithubTrending } from "./sources/github.js";
+import { isAIArticle, loadConfig } from "./config.js";
+import { launchBrowser, withPage } from "./browser.js";
+import { SOURCES } from "./sources/index.js";
 import { buildSummary, notifyAll } from "./notify.js";
 import type { SourceResult } from "./types.js";
 
+// 要約なしでリンク一覧を通知する。AI関連かどうかはキーワードで判定する。
 async function main(): Promise<void> {
   const config = loadConfig();
 
@@ -20,26 +14,16 @@ async function main(): Promise<void> {
   const results: SourceResult[] = [];
 
   try {
-    const tasks = [
-      runWith(handle.newPage, (p) =>
-        scrapeHackerNews(p, config.aiKeywords, config.maxItemsPerSource),
-      ),
-      runWith(handle.newPage, (p) =>
-        scrapeZenn(p, config.aiKeywords, config.maxItemsPerSource),
-      ),
-      runWith(handle.newPage, (p) =>
-        scrapeDevTo(p, config.aiKeywords, config.maxItemsPerSource),
-      ),
-      runWith(handle.newPage, (p) =>
-        scrapeQiita(p, config.aiKeywords, config.maxItemsPerSource),
-      ),
-      runWith(handle.newPage, (p) => scrapeTldr(p)),
-      runWith(handle.newPage, (p) => scrapeNeuron(p, 1)),
-      runWith(handle.newPage, (p) => scrapeRundown(p, 1)),
-      runWith(handle.newPage, (p) => scrapeGithubTrending(p, 5)),
-    ];
-
-    const settled = await Promise.allSettled(tasks);
+    const settled = await Promise.allSettled(
+      SOURCES.map(async (def) => {
+        const r = await withPage(handle, def.scrape);
+        if (!def.needsAIFilter) return r;
+        const articles = r.articles
+          .filter((a) => isAIArticle(a, config.aiKeywords))
+          .slice(0, config.maxItemsPerSource);
+        return { ...r, articles };
+      }),
+    );
     for (const s of settled) {
       if (s.status === "fulfilled") {
         results.push(s.value);
@@ -72,18 +56,6 @@ async function main(): Promise<void> {
   } catch (e) {
     console.error("[notify error]", e instanceof Error ? e.message : e);
     process.exitCode = 1;
-  }
-}
-
-async function runWith<T>(
-  newPage: () => Promise<import("playwright").Page>,
-  fn: (p: import("playwright").Page) => Promise<T>,
-): Promise<T> {
-  const page = await newPage();
-  try {
-    return await fn(page);
-  } finally {
-    await page.close().catch(() => undefined);
   }
 }
 
