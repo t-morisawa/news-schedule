@@ -2,12 +2,13 @@
   "name": "news-schedule",
   "version": "0.1.0",
   "private": true,
-  "description": "Claude Code routinesで4ソースのAI関連トレンドを収集しDiscord/Slackへ通知するスケジューラ",
+  "description": "8ソースのAI関連トレンドを収集し、AIエージェントで要約してDiscord/Slackへ通知するジョブ",
   "type": "module",
   "scripts": {
     "aggregate": "tsx src/index.ts",
     "aggregate:dry": "DRY_RUN=1 tsx src/index.ts",
     "scrape": "tsx src/scrape.ts",
+    "notify": "tsx src/notify-cli.ts",
     "lint": "tsc --noEmit",
     "playwright:install": "playwright install chromium"
   },

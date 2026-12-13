@@ -1,8 +1,8 @@
 # news-schedule
 
 > Hacker News / Zenn / dev.to / Qiita / TLDR AI / The Neuron / The Rundown AI / GitHub Trending の8ソースから **AI関連トピック** を集めて、
-> Discord または Slack の Webhook に通知する小さなジョブ。
-> [Claude Code Routines](https://code.claude.com/docs/ja/routines) で定期実行することを前提に作られています。
+> AIエージェントで日本語に要約して Discord または Slack の Webhook に通知する小さなジョブ。
+> シェルが使えるエージェント環境ならどこでも定期実行できます（[Claude Code Routines](./docs/claude-routines.md) など）。
 
 ## できること
 
@@ -18,7 +18,20 @@
 - タイトル / タグから **AI 関連の記事のみ** を抽出（キーワードはカスタマイズ可）
   - TLDR AI / The Neuron はAI専門のニュースレターなのでキーワード判定せず、最新号を1件取得
 - 結果を Markdown にまとめて Discord / Slack の Incoming Webhook へ送信
-- スケジュール実行は Claude Code の Routines に任せる（ローカル/CIでも動かせます）
+- スケジュール実行は利用するエージェント環境に任せる
+
+## 仕組み
+
+```
+npm run scrape -- --out out/articles.json   記事を取得してJSON出力（決定的）
+        ↓
+エージェントが要約 → out/summary.md          LLMの仕事はここだけ（prompts/summarize.md）
+        ↓
+npm run notify -- out/summary.md            Discord/Slackへ送信（分割送信も担当）
+```
+
+エージェント向けの手順は [`AGENTS.md`](./AGENTS.md) にまとまっています。
+多くのエージェント（Codex / Cursor / Devin など）は `AGENTS.md` を読み、Claude Code は `CLAUDE.md` 経由で読みます。
 
 ## 動作要件
 
@@ -36,13 +49,31 @@ cp .env.example .env
 # .env を編集してWebhookを設定
 ```
 
-## ローカルで試す
+## 実行方法
+
+### エージェントで定期実行する
+
+エージェント環境のスケジューラに、次のプロンプトを登録します。
+
+```
+リポジトリの AGENTS.md にある「定期ジョブ: AIニュースダイジェスト」を手順4の通知まで実行してください。
+```
+
+環境ごとの設定例: [Claude Code Routines](./docs/claude-routines.md)
+
+### ステップごとに手で動かす
 
 ```bash
-# Webhookに送らず標準出力だけ確認
-DRY_RUN=1 npm run aggregate
+npm run scrape -- --out out/articles.json   # --out を省略すると標準出力
+# out/summary.md を用意（エージェントに要約させる、または手で書く）
+DRY_RUN=1 npm run notify -- out/summary.md  # 送信せずに内容だけ確認
+npm run notify -- out/summary.md            # 標準入力でも可: npm run notify < out/summary.md
+```
 
-# 実際にWebhookへ通知
+### 要約なしでリンク一覧だけ通知する
+
+```bash
+DRY_RUN=1 npm run aggregate   # 送信せずに確認
 npm run aggregate
 ```
 
@@ -56,42 +87,12 @@ npm run aggregate
 | `AI_KEYWORDS` | – | 内蔵デフォルト | カンマ区切りで判定キーワードを上書き |
 | `SCRAPE_TIMEOUT_MS` | – | `30000` | ページ取得のタイムアウト（ms） |
 | `DRY_RUN` | – | – | `1` で Webhook送信をスキップ |
+| `BROWSER_FETCH_RELAY` | – | 自動 | `1` で Playwright の通信を Node.js の fetch 経由にする。未指定なら `HTTPS_PROXY` などがあるときだけ有効 |
+| `PLAYWRIGHT_CHROMIUM_PATH` | – | – | 使用する Chromium の実行ファイルパス |
 
 両方の Webhook URL を設定すると Discord / Slack の両方に投稿します。
 
-## Claude Code Routines で動かす
-
-### 1. このリポジトリを Public で GitHub に置く
-
-`gh repo create news-schedule --public --source=. --push` などでOKです。
-
-### 2. Routine を作成
-
-[claude.ai/code/routines](https://claude.ai/code/routines) で **New routine** を作成し、
-[`ROUTINE_PROMPT.md`](./ROUTINE_PROMPT.md) のプロンプト本文をコピペします。
-
-設定の目安:
-
-| 項目 | 推奨値 |
-| --- | --- |
-| Repository | `<your-account>/news-schedule` |
-| Trigger | Schedule（例: 毎日 09:00 JST） |
-| Environment | Default 環境 + `DISCORD_WEBHOOK_URL` または `SLACK_WEBHOOK_URL` を Secret として登録 |
-| Connectors | 不要（標準のシェル実行のみで完結） |
-| Allow unrestricted branch pushes | OFF（このルーティンはプッシュしません） |
-
-> Routines はクラウド環境でリポジトリをクローンし、シェルコマンドを実行します。
-> 本リポジトリの `npm run aggregate` をそのまま叩く形です。
-
-### 3. すぐ確認
-
-ルーティン詳細ページの **Run now** で即時実行できます。
-Webhook に通知が届けば成功です。
-
-> 任意で Playwright MCP を使った "スクリプトレス" 構成にもできます。
-> 詳細は [`ROUTINE_PROMPT.md`](./ROUTINE_PROMPT.md) の補足セクションを参照してください。
-
-## 出力例（Discord）
+## 出力例（`npm run aggregate`、Discord）
 
 ```
 📰 AIトレンドまとめ (2026/4/30 9:00:00)
@@ -118,17 +119,17 @@ Webhook に通知が届けば成功です。
 
 ```
 src/
-├── index.ts            # エントリポイント
+├── scrape.ts           # npm run scrape: 記事+本文をJSON出力
+├── notify-cli.ts       # npm run notify: MarkdownをWebhookへ送信
+├── index.ts            # npm run aggregate: 要約なしのリンク一覧を送信
 ├── config.ts           # 環境変数 / キーワード判定
 ├── browser.ts          # Playwrightのブラウザ起動
 ├── notify.ts           # Discord/Slack Webhook送信
 ├── types.ts            # 型定義
-└── sources/
-    ├── hackernews.ts
-    ├── zenn.ts
-    ├── devto.ts
-    └── qiita.ts
-ROUTINE_PROMPT.md       # Claude Code Routines用プロンプト
+└── sources/            # ソースごとのスクレイパー
+AGENTS.md               # エージェント向けの実行手順（CLAUDE.md から参照）
+prompts/summarize.md    # 要約ルールと出力形式
+docs/                   # 環境ごとの設定例
 .env.example            # 環境変数のテンプレ
 ```
 

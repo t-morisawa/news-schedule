@@ -1,0 +1,33 @@
+# AGENTS.md
+
+8つのサイトからAI関連ニュースを集め、日本語で要約して Discord / Slack に通知するジョブ。
+シェルが使えてファイルを読み書きできれば、どのエージェント環境でも実行できる。
+
+## 定期ジョブ: AIニュースダイジェスト
+
+このジョブの実行を依頼されたら、手順1〜4をすべて実行する。**手順4の通知まで終えて完了**とする。
+
+1. 準備
+
+   ```bash
+   npm ci || npm install
+   npx playwright install --with-deps chromium
+   ```
+
+2. 取得: `npm run scrape -- --out out/articles.json`
+3. 要約: `out/articles.json` を読み、[`prompts/summarize.md`](prompts/summarize.md) に従ってMarkdownを作り、`out/summary.md` に保存する
+4. 通知（必須・省略禁止）: `npm run notify -- out/summary.md`
+   - 送信先は環境変数 `DISCORD_WEBHOOK_URL` / `SLACK_WEBHOOK_URL` から読まれる。curl などで自前送信はしない
+   - 失敗したら1回だけ再実行し、それでも失敗したらエラー内容を最終報告に書く
+
+### 守ること
+
+- 一部ソースの取得失敗は無視して続行し、取れた分で通知する
+- Playwright が起動できないなどで取得自体が失敗したら、その旨を `out/summary.md` に書いて通知する
+- コミット・プッシュはしない。Webhook以外へ外部送信しない。対象サイトでログインやフォーム入力をしない
+
+## 開発メモ
+
+- 型チェック: `npm run lint`
+- ソースの追加: `src/sources/` に実装し、`src/scrape.ts` と `src/index.ts` に登録、`SourceId`（`src/types.ts`）に追加する
+- 要約なしでリンク一覧だけを通知する: `npm run aggregate`

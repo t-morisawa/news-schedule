@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { parseArgs } from "node:util";
 import { loadConfig } from "./config.js";
 import { launchBrowser } from "./browser.js";
 import { scrapeHackerNews } from "./sources/hackernews.js";
@@ -44,11 +47,13 @@ async function runWith<T>(newPage: () => Promise<Page>, fn: (p: Page) => Promise
 }
 
 async function main(): Promise<void> {
+  // --out <path> 指定時はファイルへ、未指定なら標準出力へJSONを書く
+  const { values: args } = parseArgs({ options: { out: { type: "string" } } });
   const config = loadConfig();
   const handle = await launchBrowser();
 
   try {
-    // 全リクエストを単一のNode fetch経由プロキシで中継しているため(browser.ts参照)、
+    // fetch中継時(browser.ts参照)は全リクエストが単一のNode fetchを通るため、
     // 複数ソースを並列に開くと接続を奪い合い、waitForSelectorがタイムアウトしやすくなる。
     // そのため逐次実行にしてソースごとの取りこぼしを防ぐ。
     const tasks = [
@@ -111,7 +116,14 @@ async function main(): Promise<void> {
       })),
     };
 
-    console.log(JSON.stringify(output, null, 2));
+    const json = JSON.stringify(output, null, 2);
+    if (args.out) {
+      mkdirSync(dirname(args.out), { recursive: true });
+      writeFileSync(args.out, `${json}\n`);
+      console.error(`[scrape] ${args.out} に書き出しました`);
+    } else {
+      console.log(json);
+    }
   } finally {
     await handle.close();
   }

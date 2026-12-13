@@ -4,10 +4,19 @@ import { chromium, type Browser, type BrowserContext, type Page, type Route } fr
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
 
-// このサンドボックス環境ではTLS再終端型のプロキシを経由する必要があるが、
-// ChromiumのTLSスタック(ECH等)がこのプロキシと相性が悪く直接ナビゲーションが失敗するため、
-// 全リクエストをNode.jsのfetch(プロキシ対応)で代行しレスポンスをそのままfulfillする。
+// プロキシ必須のサンドボックス(Claude Code Routines等)はTLS再終端型プロキシで、
+// ChromiumのTLSスタック(ECH等)と相性が悪く直接ナビゲーションが失敗する。
+// その場合は全リクエストをNode.jsのfetch(プロキシ対応)で代行しレスポンスをそのままfulfillする。
+// BROWSER_FETCH_RELAY=1/0 で明示指定。未指定ならプロキシ環境変数があるときだけ有効。
 process.env.NODE_USE_ENV_PROXY ??= "1";
+
+function shouldRelayViaFetch(): boolean {
+  const flag = process.env.BROWSER_FETCH_RELAY;
+  if (flag === "1" || flag === "true") return true;
+  if (flag === "0" || flag === "false") return false;
+  const { HTTPS_PROXY, https_proxy, HTTP_PROXY, http_proxy } = process.env;
+  return Boolean(HTTPS_PROXY || https_proxy || HTTP_PROXY || http_proxy);
+}
 
 const STRIPPED_RESPONSE_HEADERS = new Set(["content-encoding", "content-length", "transfer-encoding"]);
 
@@ -72,7 +81,7 @@ export async function launchBrowser(): Promise<BrowserHandle> {
     ignoreHTTPSErrors: true,
   });
   context.setDefaultNavigationTimeout(30_000);
-  await context.route("**/*", fulfillViaFetch);
+  if (shouldRelayViaFetch()) await context.route("**/*", fulfillViaFetch);
 
   return {
     browser,
