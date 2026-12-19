@@ -1,0 +1,9 @@
+name = "news-feed"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# KV名前空間は `npx wrangler kv namespace create NEWS_KV` で作成し、
+# 表示される id を下の id に貼り付けること。
+[[kv_namespaces]]
+binding = "NEWS_KV"
+id = "61ae2f4c0dbf4779bc9fd03a58a9ea56"

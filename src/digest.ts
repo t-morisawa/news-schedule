@@ -4,6 +4,8 @@ import { launchBrowser } from "./browser.js";
 import { collectCandidates, fetchSelectedBodies, parseSelectedIds } from "./candidates.js";
 import { createLLM } from "./llm/index.js";
 import { notifyAll } from "./notify.js";
+import { publishFeed } from "./feed/publish.js";
+import { inspectFeedText } from "./feed/schema.js";
 import type { Candidates } from "./types.js";
 
 // エージェントを使わず、LLMのAPIで選定・要約して通知までを一括で行う(cron等での定期実行向け)。
@@ -63,13 +65,37 @@ async function main(): Promise<void> {
     save("summary.md", summary);
     console.error("[digest] 要約を out/summary.md に保存しました");
 
+    // エージェント手順(AGENTS.md手順3)と同じプロンプトでフィードを作り、送信前に検査する
+    const feedJson = await llm.complete(readPrompt("feed.md"), summary);
+    const feedCheck = inspectFeedText(feedJson);
+    if (!feedCheck.ok) {
+      throw new Error(`フィードの検査に失敗しました:\n- ${feedCheck.errors.join("\n- ")}`);
+    }
+    save("feed.json", feedJson);
+    console.error("[digest] フィードを out/feed.json に保存しました");
+
+    const hasWebhook = Boolean(config.discordWebhookUrl || config.slackWebhookUrl);
+    const hasFeedEndpoint = Boolean(config.feedEndpointUrl);
+    if (!hasWebhook && !hasFeedEndpoint) {
+      throw new Error(
+        "DISCORD_WEBHOOK_URL / SLACK_WEBHOOK_URL / FEED_ENDPOINT_URL のいずれか最低1つを環境変数に設定してください",
+      );
+    }
+
     if (config.dryRun) {
       console.log(summary);
-      console.log("\n[dry-run] webhookには送信しませんでした");
+      console.log(`\n${feedJson.trim()}`);
+      console.log("\n[dry-run] webhookにもフィードにも送信しませんでした");
       return;
     }
-    await notifyAll(target, summary);
-    console.error("[digest] webhookへ送信完了");
+    if (hasWebhook) {
+      await notifyAll(target, summary);
+      console.error("[digest] webhookへ送信完了");
+    }
+    if (hasFeedEndpoint) {
+      await publishFeed({ endpointUrl: config.feedEndpointUrl, token: config.feedToken }, feedJson);
+      console.error("[digest] フィードをアップロードしました");
+    }
   } catch (e) {
     // 定期実行で失敗に気付けるよう、失敗したこと自体を通知する
     if (!config.dryRun) {

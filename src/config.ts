@@ -46,6 +46,8 @@ const DEFAULT_AI_KEYWORDS = [
 export type Config = Readonly<{
   discordWebhookUrl?: string;
   slackWebhookUrl?: string;
+  feedEndpointUrl?: string;
+  feedToken?: string;
   maxItemsPerSource: number;
   aiKeywords: ReadonlyArray<string>;
   dryRun: boolean;
@@ -72,6 +74,8 @@ export function loadConfig(): Config {
   return {
     discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL || undefined,
     slackWebhookUrl: process.env.SLACK_WEBHOOK_URL || undefined,
+    feedEndpointUrl: process.env.FEED_ENDPOINT_URL || undefined,
+    feedToken: process.env.FEED_TOKEN || undefined,
     maxItemsPerSource: Number.isFinite(max) && max > 0 ? max : 5,
     aiKeywords: keywords,
     dryRun: process.env.DRY_RUN === "1" || process.env.DRY_RUN === "true",

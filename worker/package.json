@@ -1,0 +1,16 @@
+{
+  "name": "news-feed-worker",
+  "private": true,
+  "type": "module",
+  "description": "ニュースフィードを1件(KVのlatestキー)保持してGET/PUTでやり取りするCloudflare Worker",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250620.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0"
+  }
+}

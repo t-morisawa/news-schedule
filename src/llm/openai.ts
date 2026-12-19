@@ -3,10 +3,18 @@ import type { Connection, LLM } from "./index.js";
 
 // OpenAI互換のChat Completions APIを使う。接続先の未指定時は OPENAI_BASE_URL、それも無ければOpenAI。
 export function createOpenAILLM(model: string, conn: Connection): LLM {
+  // OpenCode Go(https://opencode.ai/inference/go/...)は会話ごとの x-opencode-session と
+  // 独自User-Agentを要求するため、クライアント生成時に1度だけセッションIDを作って全リクエストに付ける。
+  const headers: Record<string, string> = {};
+  if (isOpenCodeGo(conn.baseURL)) {
+    headers["x-opencode-session"] = crypto.randomUUID();
+    headers["user-agent"] = "news-schedule/0.1";
+  }
   // Ollama等のローカルサーバーはAPIキー不要なので、未設定ならダミーを渡す
   const client = new OpenAI({
     baseURL: conn.baseURL,
     apiKey: conn.apiKey ?? (process.env.OPENAI_API_KEY || "unused"),
+    defaultHeaders: Object.keys(headers).length > 0 ? headers : undefined,
   });
   return {
     name: `openai:${model}`,
@@ -31,4 +39,14 @@ export function createOpenAILLM(model: string, conn: Connection): LLM {
       return text;
     },
   };
+}
+
+function isOpenCodeGo(baseURL: string | undefined): boolean {
+  if (!baseURL) return false;
+  try {
+    const { hostname } = new URL(baseURL);
+    return hostname === "opencode.ai" || hostname.endsWith(".opencode.ai");
+  } catch {
+    return false;
+  }
 }
